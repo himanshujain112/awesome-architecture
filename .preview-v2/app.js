@@ -30,8 +30,20 @@ function tiles(items){
  return `<a class="tile ${colors[c]}" href="${doc(t.link)}"><div class="tileHead"><span class="badge">${icon(glyphs[i],22)}</span><h3>${t.name}</h3>${icon('arrow-up-right',18)}</div><div class="tags">${t.desc.split(' · ').map(s=>`<span>${s}</span>`).join('')}</div></a>`
  }).join('')
 }
+// Match the article route, not the case's position in the catalog.
+const caseQuestions={
+ '/cases/syncroom-collaboration/README':'协同编辑时，怎样让离线修改安全合并？',
+ '/cases/feedstream-content/README':'大 V 发布内容，应该推给所有粉丝吗？',
+ '/cases/codepilot-agent/README':'编码 Agent 应该在哪些操作前等待审批？'
+}
 function caseList(count){
- return cases.slice(0,count).map((item,i)=>`<a class="caseRow" href="${scenes[i]?sceneUrl(i,1,scenes[i].stages[1].focus):doc(item.link)}"><span class="num">0${i+1}</span><div><small>${item.text.split(':')[0].split('·')[1]} · ${item.text.split(':')[1]}</small><h3>${scenes[i]?.question||['协同编辑时，怎样让离线修改安全合并？','大 V 发布内容，应该推给所有粉丝吗？','编码 Agent 应该在哪些操作前等待审批？'][i-3]}</h3></div><span class="type">${i<3?'交互推演':'阅读案例'}</span>${icon(i<3?'arrow-right':'arrow-up-right')}</a>`).join('')
+ return cases.slice(0,count).map((item,i)=>{
+ const id=scenes.findIndex(s=>s.caseLink===item.link),lab=scenes[id]
+ const [label,description]=item.text.split(':')
+ const name=label.split('·')[1]||label
+ const question=lab?.question||caseQuestions[item.link]||description||name
+ return `<a class="caseRow" href="${lab?sceneUrl(id,1,lab.stages[1].focus):doc(item.link)}"><span class="num">${String(i+1).padStart(2,'0')}</span><div><small>${name}${description?' · '+description:''}</small><h3>${question}</h3></div><span class="type">${lab?'交互推演':'阅读案例'}</span>${icon(lab?'arrow-right':'arrow-up-right')}</a>`
+ }).join('')
 }
 const heading=(title,link,more)=>`<div class="sectionTitle"><h2>${title}</h2><a class="inline" href="#${link}">${more}${icon('arrow-right',17)}</a></div>`
 function home(){
@@ -111,7 +123,7 @@ function syncPause(el=$('[data-do="pause"]')){
 }
 function casePage(){
  const s=scenes[scene]
- return `<div class="crumb"><a href="#home">首页</a>${icon('chevron-right',14)}<a href="#cases">实战案例</a>${icon('chevron-right',14)}${s.name}</div><div class="sectionTitle"><h2>${s.question}</h2>${openDoc(cases[scene].link,'阅读案例原文')}</div>
+ return `<div class="crumb"><a href="#home">首页</a>${icon('chevron-right',14)}<a href="#cases">实战案例</a>${icon('chevron-right',14)}${s.name}</div><div class="sectionTitle"><h2>${s.question}</h2>${openDoc(s.caseLink,'阅读案例原文')}</div>
  <div class="lab"><div id="board"></div><aside id="inspector" aria-live="polite"></aside></div>
  <div class="under">教学推演 · 数值为案例估算或设计目标，无实时流量接入。</div>
  <div class="exercise"><div class="eyebrow">${icon('git-branch')} 决策练习</div><h3>${s.quiz}</h3>
@@ -160,8 +172,8 @@ function results(){
  const q=$('#query').value.trim()
  const pool=q?[...templates,...cases,...lessons,...catalog.topics,...catalog.supplements]:[cases[0],lessons[0],...featured.map(i=>templates[i])]
  $('.results').innerHTML=pool.filter(t=>match(t,q)).map(t=>{
- const i=cases.indexOf(t),lab=i>=0&&i<3
- return `<a href="${lab?sceneUrl(i,1,''):doc(t.link)}"><small>${t.slug?'模板':i>=0?'案例':'教程'}</small>${t.name||t.text}${icon(lab?'arrow-right':'arrow-up-right',16)}</a>`
+ const i=cases.indexOf(t),id=scenes.findIndex(s=>s.caseLink===t.link),lab=id>=0
+ return `<a href="${lab?sceneUrl(id,1,''):doc(t.link)}"><small>${t.slug?'模板':i>=0?'案例':'教程'}</small>${t.name||t.text}${icon(lab?'arrow-right':'arrow-up-right',16)}</a>`
  }).join('')||'<p>无匹配内容，请换一个关键词。</p>'
 }
 const observer=new ResizeObserver(draw)
@@ -179,11 +191,11 @@ function render(){
  choice=-1
  frame()
  $('main').className='container '+page
- $('main').innerHTML=page==='home'?home():page==='case'?casePage():page==='templates'?library():page==='learn'?learn(+id||0):`<h1 class="title">实战案例</h1><div class="rows">${caseList(6)}</div>`
+ $('main').innerHTML=page==='home'?home():page==='case'?casePage():page==='templates'?library():page==='learn'?learn(+id||0):`<h1 class="title">实战案例</h1><div class="rows">${caseList(cases.length)}</div>`
  if($('#board')){board();observer.observe($('#board'))}
  if(page==='templates')filterTemplates()
  if(page==='learn')mountComments('/tutorial/README',{withAnnotations:true})
- else if(page==='case')mountComments(cases[scene].link,{withAnnotations:true})
+ else if(page==='case')mountComments(scenes[scene].caseLink,{withAnnotations:true})
  else setCanonicalMetadata('')
  document.title=({home:'像架构师一样思考',case:scenes[scene].name,templates:'架构模板',learn:'学习路线',cases:'实战案例'})[page]+' · Awesome Architecture'
  window.scrollTo(0,0)
